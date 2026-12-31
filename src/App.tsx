@@ -46,7 +46,8 @@ import {
 import { AgentesView, ConexionesView } from './components/ConnectionsAndAgentsView';
 import { CalendarioView, ContentStudioModal, ContenidoView } from './components/ContentStudioView';
 import { ResultadosView } from './components/ResultsView';
-import { LoginView, VerifyEmailView } from './components/LoginView';
+import { VerifyEmailView } from './components/LoginView';
+import { AuthView } from './components/AuthView';
 
 const SECTION_LABELS: Record<NavSection, string> = {
   inicio: 'Inicio',
@@ -480,7 +481,7 @@ function AgencyApp() {
   }
 
   if (!user) {
-    return <LoginView
+    return <AuthView
       onSignIn={handleSignIn}
       onRegister={handleRegister}
       onEmailSignIn={handleEmailSignIn}
