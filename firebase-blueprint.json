@@ -1,0 +1,242 @@
+{
+  "entities": {
+    "Client": {
+      "title": "Client",
+      "description": "Marca o cliente gestionado por la agencia.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "industry": { "type": "string", "maxLength": 80 },
+        "handle": { "type": "string", "maxLength": 80 },
+        "website": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["Activo", "Onboarding", "Pausado"] },
+        "monthlyBudget": { "type": "number" },
+        "coverImage": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "industry", "handle", "status", "monthlyBudget", "createdAt", "updatedAt"]
+    },
+    "Connection": {
+      "title": "Connection",
+      "description": "Cuenta de red social conectada para un cliente.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128, "pattern": "^([a-zA-Z0-9_\\-]+)?$" },
+        "platform": { "type": "string", "enum": ["Instagram", "TikTok", "YouTube Shorts", "Facebook", "LinkedIn", "X", "Threads", "Pinterest"] },
+        "accountHandle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "profileUrl": { "type": "string", "maxLength": 300 },
+        "followers": { "type": "number" },
+        "monthlyVisits": { "type": "number" },
+        "engagementRate": { "type": "number" },
+        "status": { "type": "string", "enum": ["Conectado", "Programando", "Por reconectar"] },
+        "agentId": { "type": "string", "maxLength": 128 },
+        "publishCadence": { "type": "string", "maxLength": 80 },
+        "lastSyncLabel": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "clientId", "platform", "accountHandle", "followers", "monthlyVisits", "engagementRate", "status", "publishCadence", "createdAt", "updatedAt"]
+    },
+    "Agent": {
+      "title": "Agent",
+      "description": "Agente de IA asignable a redes sociales de clientes.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "objective": { "type": "string", "maxLength": 400 },
+        "tone": { "type": "string", "maxLength": 120 },
+        "instructions": { "type": "string", "maxLength": 1500 },
+        "assignedPlatforms": { "type": "array" },
+        "autonomy": { "type": "string", "enum": ["Borrador y revisión", "Semi-automático", "Programación guiada"] },
+        "status": { "type": "string", "enum": ["Activo", "En pausa"] },
+        "runsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "role", "objective", "tone", "instructions", "assignedPlatforms", "autonomy", "status", "runsCount", "createdAt", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Proyecto o campaña activa de la agencia.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "objective": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["Planificación", "En curso", "Revisión", "Completado"] },
+        "dueDate": { "type": "string", "maxLength": 40 },
+        "progress": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "clientId", "name", "objective", "status", "dueDate", "progress", "createdAt", "updatedAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Tarea diaria u operativa.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "priority": { "type": "string", "enum": ["Alta", "Media", "Baja"] },
+        "dueDate": { "type": "string", "maxLength": 40 },
+        "assignee": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["Pendiente", "En proceso", "Completada"] },
+        "isToday": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "clientId", "projectId", "title", "priority", "dueDate", "assignee", "status", "isToday", "createdAt", "updatedAt"]
+    },
+    "ContentItem": {
+      "title": "ContentItem",
+      "description": "Pieza de contenido: Reel, Carrete, Short, Publicación o Historia.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "connectionId": { "type": "string", "maxLength": 128 },
+        "platform": { "type": "string", "enum": ["Instagram", "TikTok", "YouTube Shorts", "Facebook", "LinkedIn", "X", "Threads", "Pinterest"] },
+        "format": { "type": "string", "enum": ["Reel", "Carrete", "Short", "Publicación", "Historia"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "hook": { "type": "string", "maxLength": 400 },
+        "caption": { "type": "string", "maxLength": 2200 },
+        "audioSuggestion": { "type": "string", "maxLength": 240 },
+        "hashtags": { "type": "array" },
+        "scenes": { "type": "array" },
+        "status": { "type": "string", "enum": ["Idea", "En producción", "Programado", "Publicado"] },
+        "scheduledAt": { "type": "string", "maxLength": 40 },
+        "estimatedReach": { "type": "number" },
+        "visits": { "type": "number" },
+        "engagementRate": { "type": "number" },
+        "agentId": { "type": "string", "maxLength": 128 },
+        "coverImage": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "clientId", "platform", "format", "title", "hook", "caption", "hashtags", "scenes", "status", "scheduledAt", "estimatedReach", "visits", "engagementRate", "createdAt", "updatedAt"]
+    },
+    "Interaction": {
+      "title": "Interaction",
+      "description": "Comentario, mensaje directo o mención recibida en redes.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "platform": { "type": "string", "enum": ["Instagram", "TikTok", "YouTube Shorts", "Facebook", "LinkedIn", "X", "Threads", "Pinterest"] },
+        "authorHandle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "kind": { "type": "string", "enum": ["Comentario", "Mensaje", "Mención"] },
+        "status": { "type": "string", "enum": ["Sin responder", "Borrador listo", "Respondido"] },
+        "replyDraft": { "type": "string", "maxLength": 1000 },
+        "receivedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "clientId", "platform", "authorHandle", "message", "kind", "status", "replyDraft", "receivedAt", "createdAt", "updatedAt"]
+    },
+    "Communication": {
+      "title": "Communication",
+      "description": "Comunicación o aprobación con clientes.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "channel": { "type": "string", "enum": ["Correo", "WhatsApp", "Reunión", "Interno"] },
+        "preview": { "type": "string", "maxLength": 1000 },
+        "sender": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["Abierto", "Pendiente aprobación", "Cerrado"] },
+        "sentAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "clientId", "subject", "channel", "preview", "sender", "status", "sentAt", "createdAt", "updatedAt"]
+    },
+    "AssetFile": {
+      "title": "AssetFile",
+      "description": "Metadatos de archivo creativo o guía de marca.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["Video", "Diseño", "Guía de marca", "Documento"] },
+        "format": { "type": "string", "maxLength": 40 },
+        "sizeLabel": { "type": "string", "maxLength": 40 },
+        "previewUrl": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "clientId", "name", "category", "format", "sizeLabel", "createdAt", "updatedAt"]
+    },
+    "ResearchNote": {
+      "title": "ResearchNote",
+      "description": "Investigación guardada desde la lupa de investigación con IA.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "query": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "platform": { "type": "string", "maxLength": 60 },
+        "summary": { "type": "string", "maxLength": 4000 },
+        "sources": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "clientId", "query", "platform", "summary", "sources", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/Client" },
+      "description": "Clientes y marcas administradas por el usuario."
+    },
+    "/connections/{connectionId}": {
+      "schema": { "$ref": "#/entities/Connection" },
+      "description": "Cuentas sociales conectadas y asignadas a clientes y agentes."
+    },
+    "/agents/{agentId}": {
+      "schema": { "$ref": "#/entities/Agent" },
+      "description": "Agentes de IA configurados para gestionar redes sociales."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Proyectos y campañas activas."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Tareas operativas y agenda del día."
+    },
+    "/contents/{contentId}": {
+      "schema": { "$ref": "#/entities/ContentItem" },
+      "description": "Reels, carretes, Shorts, publicaciones e historias programadas."
+    },
+    "/interactions/{interactionId}": {
+      "schema": { "$ref": "#/entities/Interaction" },
+      "description": "Interacciones recibidas en redes sociales."
+    },
+    "/communications/{communicationId}": {
+      "schema": { "$ref": "#/entities/Communication" },
+      "description": "Mensajes, aprobaciones y comunicaciones con clientes."
+    },
+    "/files/{fileId}": {
+      "schema": { "$ref": "#/entities/AssetFile" },
+      "description": "Biblioteca de archivos creativos y guías de marca."
+    },
+    "/research/{researchId}": {
+      "schema": { "$ref": "#/entities/ResearchNote" },
+      "description": "Historial de investigaciones realizadas con la lupa IA."
+    }
+  }
+}

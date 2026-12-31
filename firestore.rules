@@ -1,0 +1,395 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(data) {
+      return isVerified() && data.ownerId == request.auth.uid;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidClientRef(clientId) {
+      return clientId is string && (
+        clientId == '' ||
+        (isValidId(clientId) &&
+         getAfter(/databases/$(database)/documents/clients/$(clientId)).data.ownerId == request.auth.uid)
+      );
+    }
+
+    function isStringList(val, maxSize) {
+      return val is list && val.size() <= maxSize && (val.size() == 0 || val[0] is string);
+    }
+
+    function isSceneList(val, maxSize) {
+      return val is list && val.size() <= maxSize && (val.size() == 0 || val[0] is map);
+    }
+
+    function isSourceList(val, maxSize) {
+      return val is list && val.size() <= maxSize && (val.size() == 0 || val[0] is map);
+    }
+
+    // Entity validators (safe for both create and update)
+    function isValidClient(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'industry', 'handle', 'status', 'monthlyBudget', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'industry', 'handle', 'website', 'status', 'monthlyBudget', 'coverImage', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBoundedString(data.name, 1, 120)
+        && isBoundedString(data.industry, 0, 80)
+        && isBoundedString(data.handle, 0, 80)
+        && isOptionalBoundedString(data, 'website', 200)
+        && data.status in ['Activo', 'Onboarding', 'Pausado']
+        && (data.monthlyBudget is int || data.monthlyBudget is float) && data.monthlyBudget >= 0 && data.monthlyBudget <= 10000000
+        && isOptionalBoundedString(data, 'coverImage', 400)
+        && isOptionalBoundedString(data, 'notes', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConnection(data) {
+      return data.keys().hasAll(['ownerId', 'clientId', 'platform', 'accountHandle', 'followers', 'monthlyVisits', 'engagementRate', 'status', 'publishCadence', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'clientId', 'platform', 'accountHandle', 'profileUrl', 'followers', 'monthlyVisits', 'engagementRate', 'status', 'agentId', 'publishCadence', 'lastSyncLabel', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBoundedString(data.clientId, 0, 128)
+        && data.platform in ['Instagram', 'TikTok', 'YouTube Shorts', 'Facebook', 'LinkedIn', 'X', 'Threads', 'Pinterest']
+        && isBoundedString(data.accountHandle, 1, 100)
+        && isOptionalBoundedString(data, 'profileUrl', 300)
+        && (data.followers is int || data.followers is float) && data.followers >= 0 && data.followers <= 1000000000
+        && (data.monthlyVisits is int || data.monthlyVisits is float) && data.monthlyVisits >= 0 && data.monthlyVisits <= 1000000000
+        && (data.engagementRate is int || data.engagementRate is float) && data.engagementRate >= 0 && data.engagementRate <= 100
+        && data.status in ['Conectado', 'Programando', 'Por reconectar']
+        && isOptionalBoundedString(data, 'agentId', 128)
+        && isBoundedString(data.publishCadence, 0, 80)
+        && isOptionalBoundedString(data, 'lastSyncLabel', 80)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgent(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'role', 'objective', 'tone', 'instructions', 'assignedPlatforms', 'autonomy', 'status', 'runsCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'role', 'objective', 'tone', 'instructions', 'assignedPlatforms', 'autonomy', 'status', 'runsCount', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBoundedString(data.name, 1, 100)
+        && isBoundedString(data.role, 1, 120)
+        && isBoundedString(data.objective, 0, 400)
+        && isBoundedString(data.tone, 0, 120)
+        && isBoundedString(data.instructions, 0, 1500)
+        && isStringList(data.assignedPlatforms, 8)
+        && data.autonomy in ['Borrador y revisión', 'Semi-automático', 'Programación guiada']
+        && data.status in ['Activo', 'En pausa']
+        && (data.runsCount is int || data.runsCount is float) && data.runsCount >= 0 && data.runsCount <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['ownerId', 'clientId', 'name', 'objective', 'status', 'dueDate', 'progress', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'clientId', 'name', 'objective', 'status', 'dueDate', 'progress', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBoundedString(data.clientId, 0, 128)
+        && isBoundedString(data.name, 1, 140)
+        && isBoundedString(data.objective, 0, 500)
+        && data.status in ['Planificación', 'En curso', 'Revisión', 'Completado']
+        && isBoundedString(data.dueDate, 0, 40)
+        && (data.progress is int || data.progress is float) && data.progress >= 0 && data.progress <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['ownerId', 'clientId', 'projectId', 'title', 'priority', 'dueDate', 'assignee', 'status', 'isToday', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'clientId', 'projectId', 'title', 'priority', 'dueDate', 'assignee', 'status', 'isToday', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBoundedString(data.clientId, 0, 128)
+        && isBoundedString(data.projectId, 0, 128)
+        && isBoundedString(data.title, 1, 180)
+        && data.priority in ['Alta', 'Media', 'Baja']
+        && isBoundedString(data.dueDate, 0, 40)
+        && isBoundedString(data.assignee, 0, 100)
+        && data.status in ['Pendiente', 'En proceso', 'Completada']
+        && data.isToday is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContent(data) {
+      return data.keys().hasAll(['ownerId', 'clientId', 'platform', 'format', 'title', 'hook', 'caption', 'hashtags', 'scenes', 'status', 'scheduledAt', 'estimatedReach', 'visits', 'engagementRate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'clientId', 'connectionId', 'platform', 'format', 'title', 'hook', 'caption', 'audioSuggestion', 'hashtags', 'scenes', 'status', 'scheduledAt', 'estimatedReach', 'visits', 'engagementRate', 'agentId', 'coverImage', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBoundedString(data.clientId, 0, 128)
+        && isOptionalBoundedString(data, 'connectionId', 128)
+        && data.platform in ['Instagram', 'TikTok', 'YouTube Shorts', 'Facebook', 'LinkedIn', 'X', 'Threads', 'Pinterest']
+        && data.format in ['Reel', 'Carrete', 'Short', 'Publicación', 'Historia']
+        && isBoundedString(data.title, 1, 160)
+        && isBoundedString(data.hook, 0, 400)
+        && isBoundedString(data.caption, 0, 2200)
+        && isOptionalBoundedString(data, 'audioSuggestion', 240)
+        && isStringList(data.hashtags, 15)
+        && isSceneList(data.scenes, 12)
+        && data.status in ['Idea', 'En producción', 'Programado', 'Publicado']
+        && isBoundedString(data.scheduledAt, 0, 40)
+        && (data.estimatedReach is int || data.estimatedReach is float) && data.estimatedReach >= 0 && data.estimatedReach <= 1000000000
+        && (data.visits is int || data.visits is float) && data.visits >= 0 && data.visits <= 1000000000
+        && (data.engagementRate is int || data.engagementRate is float) && data.engagementRate >= 0 && data.engagementRate <= 100
+        && isOptionalBoundedString(data, 'agentId', 128)
+        && isOptionalBoundedString(data, 'coverImage', 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInteraction(data) {
+      return data.keys().hasAll(['ownerId', 'clientId', 'platform', 'authorHandle', 'message', 'kind', 'status', 'replyDraft', 'receivedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'clientId', 'platform', 'authorHandle', 'message', 'kind', 'status', 'replyDraft', 'receivedAt', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBoundedString(data.clientId, 0, 128)
+        && data.platform in ['Instagram', 'TikTok', 'YouTube Shorts', 'Facebook', 'LinkedIn', 'X', 'Threads', 'Pinterest']
+        && isBoundedString(data.authorHandle, 1, 100)
+        && isBoundedString(data.message, 1, 1000)
+        && data.kind in ['Comentario', 'Mensaje', 'Mención']
+        && data.status in ['Sin responder', 'Borrador listo', 'Respondido']
+        && isBoundedString(data.replyDraft, 0, 1000)
+        && isBoundedString(data.receivedAt, 0, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunication(data) {
+      return data.keys().hasAll(['ownerId', 'clientId', 'subject', 'channel', 'preview', 'sender', 'status', 'sentAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'clientId', 'subject', 'channel', 'preview', 'sender', 'status', 'sentAt', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBoundedString(data.clientId, 0, 128)
+        && isBoundedString(data.subject, 1, 160)
+        && data.channel in ['Correo', 'WhatsApp', 'Reunión', 'Interno']
+        && isBoundedString(data.preview, 0, 1000)
+        && isBoundedString(data.sender, 0, 100)
+        && data.status in ['Abierto', 'Pendiente aprobación', 'Cerrado']
+        && isBoundedString(data.sentAt, 0, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFile(data) {
+      return data.keys().hasAll(['ownerId', 'clientId', 'name', 'category', 'format', 'sizeLabel', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'clientId', 'name', 'category', 'format', 'sizeLabel', 'previewUrl', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBoundedString(data.clientId, 0, 128)
+        && isBoundedString(data.name, 1, 160)
+        && data.category in ['Video', 'Diseño', 'Guía de marca', 'Documento']
+        && isBoundedString(data.format, 0, 40)
+        && isBoundedString(data.sizeLabel, 0, 40)
+        && isOptionalBoundedString(data, 'previewUrl', 400)
+        && isOptionalBoundedString(data, 'notes', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResearch(data) {
+      return data.keys().hasAll(['ownerId', 'clientId', 'query', 'platform', 'summary', 'sources', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'clientId', 'query', 'platform', 'summary', 'sources', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBoundedString(data.clientId, 0, 128)
+        && isBoundedString(data.query, 1, 600)
+        && isBoundedString(data.platform, 0, 60)
+        && isBoundedString(data.summary, 0, 4000)
+        && isSourceList(data.sources, 10)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /clients/{clientId} {
+      allow get: if isValidId(clientId) && isOwner(existing());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(clientId) && isValidClient(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(clientId) && isValidClient(incoming())
+        && isOwner(existing())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'industry', 'handle', 'website', 'status', 'monthlyBudget', 'coverImage', 'notes', 'updatedAt']);
+      allow delete: if isValidId(clientId) && isOwner(existing());
+    }
+
+    match /connections/{connectionId} {
+      allow get: if isValidId(connectionId) && isOwner(existing());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(connectionId) && isValidConnection(incoming())
+        && isValidClientRef(incoming().clientId)
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(connectionId) && isValidConnection(incoming())
+        && isOwner(existing())
+        && isValidClientRef(incoming().clientId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['clientId', 'platform', 'accountHandle', 'profileUrl', 'followers', 'monthlyVisits', 'engagementRate', 'status', 'agentId', 'publishCadence', 'lastSyncLabel', 'updatedAt']);
+      allow delete: if isValidId(connectionId) && isOwner(existing());
+    }
+
+    match /agents/{agentId} {
+      allow get: if isValidId(agentId) && isOwner(existing());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(agentId) && isValidAgent(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(agentId) && isValidAgent(incoming())
+        && isOwner(existing())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'objective', 'tone', 'instructions', 'assignedPlatforms', 'autonomy', 'status', 'runsCount', 'updatedAt']);
+      allow delete: if isValidId(agentId) && isOwner(existing());
+    }
+
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isOwner(existing());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(projectId) && isValidProject(incoming())
+        && isValidClientRef(incoming().clientId)
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(projectId) && isValidProject(incoming())
+        && isOwner(existing())
+        && isValidClientRef(incoming().clientId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['clientId', 'name', 'objective', 'status', 'dueDate', 'progress', 'updatedAt']);
+      allow delete: if isValidId(projectId) && isOwner(existing());
+    }
+
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId) && isOwner(existing());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(taskId) && isValidTask(incoming())
+        && isValidClientRef(incoming().clientId)
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(taskId) && isValidTask(incoming())
+        && isOwner(existing())
+        && isValidClientRef(incoming().clientId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['clientId', 'projectId', 'title', 'priority', 'dueDate', 'assignee', 'status', 'isToday', 'updatedAt']);
+      allow delete: if isValidId(taskId) && isOwner(existing());
+    }
+
+    match /contents/{contentId} {
+      allow get: if isValidId(contentId) && isOwner(existing());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(contentId) && isValidContent(incoming())
+        && isValidClientRef(incoming().clientId)
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(contentId) && isValidContent(incoming())
+        && isOwner(existing())
+        && isValidClientRef(incoming().clientId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['clientId', 'connectionId', 'platform', 'format', 'title', 'hook', 'caption', 'audioSuggestion', 'hashtags', 'scenes', 'status', 'scheduledAt', 'estimatedReach', 'visits', 'engagementRate', 'agentId', 'coverImage', 'updatedAt']);
+      allow delete: if isValidId(contentId) && isOwner(existing());
+    }
+
+    match /interactions/{interactionId} {
+      allow get: if isValidId(interactionId) && isOwner(existing());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(interactionId) && isValidInteraction(incoming())
+        && isValidClientRef(incoming().clientId)
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(interactionId) && isValidInteraction(incoming())
+        && isOwner(existing())
+        && isValidClientRef(incoming().clientId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['clientId', 'platform', 'authorHandle', 'message', 'kind', 'status', 'replyDraft', 'receivedAt', 'updatedAt']);
+      allow delete: if isValidId(interactionId) && isOwner(existing());
+    }
+
+    match /communications/{communicationId} {
+      allow get: if isValidId(communicationId) && isOwner(existing());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(communicationId) && isValidCommunication(incoming())
+        && isValidClientRef(incoming().clientId)
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(communicationId) && isValidCommunication(incoming())
+        && isOwner(existing())
+        && isValidClientRef(incoming().clientId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['clientId', 'subject', 'channel', 'preview', 'sender', 'status', 'sentAt', 'updatedAt']);
+      allow delete: if isValidId(communicationId) && isOwner(existing());
+    }
+
+    match /files/{fileId} {
+      allow get: if isValidId(fileId) && isOwner(existing());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(fileId) && isValidFile(incoming())
+        && isValidClientRef(incoming().clientId)
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(fileId) && isValidFile(incoming())
+        && isOwner(existing())
+        && isValidClientRef(incoming().clientId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['clientId', 'name', 'category', 'format', 'sizeLabel', 'previewUrl', 'notes', 'updatedAt']);
+      allow delete: if isValidId(fileId) && isOwner(existing());
+    }
+
+    match /research/{researchId} {
+      allow get: if isValidId(researchId) && isOwner(existing());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(researchId) && isValidResearch(incoming())
+        && isValidClientRef(incoming().clientId)
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(researchId) && isValidResearch(incoming())
+        && isOwner(existing())
+        && isValidClientRef(incoming().clientId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['clientId', 'query', 'platform', 'summary', 'sources', 'updatedAt']);
+      allow delete: if isValidId(researchId) && isOwner(existing());
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "AgenciaOS — Gestión de Redes Sociales e IA",
+  "description": "Plataforma para agencias que gestiona redes sociales de clientes, agenda publicaciones, crea Reels, carretes y Shorts, analiza resultados y asigna agentes de IA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
