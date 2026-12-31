@@ -76,7 +76,7 @@ export function AuthView({
     <main className="min-h-screen bg-[#F4F7FB] flex items-center justify-center p-4 sm:p-6">
       <section className="w-full max-w-5xl min-h-[680px] overflow-hidden rounded-[28px] border border-white/80 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.12)] grid lg:grid-cols-[1.05fr_0.95fr]">
         <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-[#101828] p-12 text-white">
-          <img src="/src/assets/images/agency_studio_hero_1798760612092.jpg" alt="Equipo creativo de AgenciaOS" className="absolute inset-0 h-full w-full object-cover opacity-45" />
+          <img src={`${import.meta.env.BASE_URL}src/assets/images/agency_studio_hero_1798760612092.jpg`} alt="Equipo creativo de AgenciaOS" className="absolute inset-0 h-full w-full object-cover opacity-45" />
           <div className="absolute inset-0 bg-gradient-to-b from-[#101828]/20 via-[#101828]/45 to-[#101828]" />
 
           <div className="relative flex items-center gap-3">

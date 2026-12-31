@@ -40,7 +40,7 @@ export function LoginView({
       <section className="w-full max-w-5xl min-h-[680px] overflow-hidden rounded-[28px] border border-white/80 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.12)] grid lg:grid-cols-[1.05fr_0.95fr]">
         <div className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-[#101828] p-12 text-white">
           <img
-            src="/src/assets/images/agency_studio_hero_1798760612092.jpg"
+            src={`${import.meta.env.BASE_URL}src/assets/images/agency_studio_hero_1798760612092.jpg`}
             alt="Equipo creativo trabajando en una producción"
             className="absolute inset-0 h-full w-full object-cover opacity-45"
           />

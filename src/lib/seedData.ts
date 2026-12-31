@@ -1,11 +1,11 @@
 import type { AgencyState } from '../types';
 
 export const STUDIO_IMAGES = {
-  hero: '/src/assets/images/agency_studio_hero_1798760612092.jpg',
-  reelCafe: '/src/assets/images/reel_cover_cafe_1798760613061.jpg',
-  reelModa: '/src/assets/images/reel_cover_moda_1798760613227.jpg',
-  carreteSkincare: '/src/assets/images/carrete_cover_skincare_1798760613367.jpg',
-  clienteBistro: '/src/assets/images/cliente_interior_bistro_1798760614485.jpg',
+  hero: `${import.meta.env.BASE_URL}src/assets/images/agency_studio_hero_1798760612092.jpg`,
+  reelCafe: `${import.meta.env.BASE_URL}src/assets/images/reel_cover_cafe_1798760613061.jpg`,
+  reelModa: `${import.meta.env.BASE_URL}src/assets/images/reel_cover_moda_1798760613227.jpg`,
+  carreteSkincare: `${import.meta.env.BASE_URL}src/assets/images/carrete_cover_skincare_1798760613367.jpg`,
+  clienteBistro: `${import.meta.env.BASE_URL}src/assets/images/cliente_interior_bistro_1798760614485.jpg`,
 } as const;
 
 export function buildDemoAgencyState(ownerId: string): AgencyState {
