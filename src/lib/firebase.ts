@@ -131,16 +131,7 @@ export async function registerWithEmail(email: string, password: string, name: s
   if (name.trim()) {
     await updateProfile(result.user, { displayName: name.trim() });
   }
-  // La cuenta ya existe aunque el envío falle (por ejemplo, si el dominio
-  // aún no está autorizado); en ese caso la pantalla de verificación
-  // permite reenviar el correo sin crear la cuenta otra vez.
-  let verificationSent = true;
-  try {
-    await sendVerificationEmail(result.user);
-  } catch {
-    verificationSent = false;
-  }
-  return { ...result, verificationSent };
+  return result;
 }
 
 export async function signInWithEmail(email: string, password: string) {

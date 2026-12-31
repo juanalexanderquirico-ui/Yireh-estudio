@@ -4,6 +4,8 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+import crypto from 'crypto';
+import nodemailer from 'nodemailer';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -263,6 +265,159 @@ Meta inmediata: ${goal}`,
     }
   });
 
+  // Generación y envío de códigos OTP
+  app.post('/api/otp/generate', async (req: Request, res: Response) => {
+    try {
+      const email = sanitizeText(req.body?.email, 150);
+      const uid = sanitizeText(req.body?.uid, 100);
+
+      if (!isValidEmail(email)) {
+        res.status(400).json({ error: 'El correo electrónico no es válido.' });
+        return;
+      }
+
+      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      const hashed = hashOtp(code, uid, email);
+      const now = Date.now();
+
+      otpRecords.set(otpKey(uid, email), {
+        hash: hashed,
+        expiresAt: now + 5 * 60 * 1000, // 5 minutos
+        attempts: 0,
+        resendAt: now + 30 * 1000, // 30 segundos
+      });
+
+      const transporter = otpTransport();
+      await transporter.sendMail({
+        from: process.env.SMTP_FROM,
+        to: email,
+        subject: 'Tu código OTP',
+        text: `Tu código OTP es: ${code}. Es válido por 5 minutos.`,
+      });
+
+      res.json({ ok: true, message: 'Código OTP enviado.' });
+    } catch (error) {
+      res.status(500).json({ error: 'Error al generar o enviar el código OTP.' });
+    }
+  });
+
+  app.post('/api/otp/verify', async (req: Request, res: Response) => {
+    try {
+      const email = sanitizeText(req.body?.email, 150);
+      const uid = sanitizeText(req.body?.uid, 100);
+      const code = sanitizeText(req.body?.code, 10);
+
+      const record = otpRecords.get(otpKey(uid, email));
+      if (!record) {
+        res.status(400).json({ error: 'Código OTP no encontrado o expirado.' });
+        return;
+      }
+
+      const now = Date.now();
+      if (now > record.expiresAt) {
+        otpRecords.delete(otpKey(uid, email));
+        res.status(400).json({ error: 'Código OTP expirado.' });
+        return;
+      }
+
+      const isValid = record.hash === hashOtp(code, uid, email);
+      if (!isValid) {
+        record.attempts++;
+        if (record.attempts >= 3) {
+          otpRecords.delete(otpKey(uid, email));
+          res.status(400).json({ error: 'Código OTP inválido. Se ha bloqueado el envío de más códigos.' });
+        } else {
+          res.status(400).json({ error: 'Código OTP inválido. Intenta de nuevo.' });
+        }
+        return;
+      }
+
+      otpRecords.delete(otpKey(uid, email));
+      res.json({ ok: true, message: 'Código OTP verificado con éxito.' });
+    } catch (error) {
+      res.status(500).json({ error: 'Error al verificar el código OTP.' });
+    }
+  });
+
+  // Envío de OTP por Gmail
+  app.post('/api/auth/otp/send', async (req: Request, res: Response) => {
+    try {
+      const uid = sanitizeText(req.body?.uid, 128);
+      const email = sanitizeText(req.body?.email, 320).toLowerCase();
+      if (!uid || !isValidEmail(email)) {
+        res.status(400).json({ error: 'Se requiere una cuenta válida y un correo electrónico.' });
+        return;
+      }
+
+      const key = otpKey(uid, email);
+      const previous = otpRecords.get(key);
+      if (previous && previous.resendAt > Date.now()) {
+        res.status(429).json({ error: 'Espera un minuto antes de solicitar otro código.' });
+        return;
+      }
+
+      const code = crypto.randomInt(100000, 1000000).toString();
+      otpRecords.set(key, {
+        hash: hashOtp(code, uid, email),
+        expiresAt: Date.now() + 10 * 60 * 1000,
+        attempts: 0,
+        resendAt: Date.now() + 60 * 1000,
+      });
+
+      const transport = otpTransport();
+      await transport.sendMail({
+        from: process.env.SMTP_FROM || process.env.SMTP_USER,
+        to: email,
+        subject: 'Tu código de verificación — AgenciaOS',
+        text: `Tu código de verificación de AgenciaOS es: ${code}. Caduca en 10 minutos.`,
+        html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#0f172a"><h2>Verifica tu cuenta</h2><p>Usa este código de 6 dígitos en AgenciaOS:</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;background:#eff6ff;border-radius:12px;padding:18px;text-align:center;color:#1d4ed8">${code}</div><p style="color:#64748b;font-size:13px">El código caduca en 10 minutos.</p></div>`,
+      });
+
+      res.json({ sent: true });
+    } catch (error) {
+      console.error('OTP send error:', error);
+      res.status(500).json({ error: 'No se pudo enviar el código. Revisa la configuración SMTP de Gmail.' });
+    }
+  });
+
+  app.post('/api/auth/otp/verify', (req: Request, res: Response) => {
+    const uid = sanitizeText(req.body?.uid, 128);
+    const email = sanitizeText(req.body?.email, 320).toLowerCase();
+    const code = sanitizeText(req.body?.code, 6).replace(/\D/g, '').slice(0, 6);
+    if (!uid || !isValidEmail(email) || code.length !== 6) {
+      res.status(400).json({ error: 'Introduce el código completo de 6 dígitos.' });
+      return;
+    }
+
+    const key = otpKey(uid, email);
+    const record = otpRecords.get(key);
+    if (!record) {
+      res.status(400).json({ error: 'Solicita un código nuevo antes de verificar.' });
+      return;
+    }
+    if (record.expiresAt < Date.now()) {
+      otpRecords.delete(key);
+      res.status(410).json({ error: 'El código caducó. Solicita uno nuevo.' });
+      return;
+    }
+    record.attempts += 1;
+    if (record.attempts > 5) {
+      otpRecords.delete(key);
+      res.status(429).json({ error: 'Demasiados intentos. Solicita un código nuevo.' });
+      return;
+    }
+
+    const expected = Buffer.from(record.hash, 'hex');
+    const actual = Buffer.from(hashOtp(code, uid, email), 'hex');
+    if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+      res.status(400).json({ error: 'El código no es correcto.' });
+      return;
+    }
+
+    otpRecords.delete(key);
+    res.json({ verified: true });
+  });
+
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -289,3 +444,38 @@ startServer().catch((err) => {
   console.error('Failed to start server:', err);
   process.exit(1);
 });
+
+interface OtpRecord {
+  hash: string;
+  expiresAt: number;
+  attempts: number;
+  resendAt: number;
+}
+
+const otpRecords = new Map<string, OtpRecord>();
+
+function otpKey(uid: string, email: string): string {
+  return `${uid}:${email.trim().toLowerCase()}`;
+}
+
+function hashOtp(code: string, uid: string, email: string): string {
+  return crypto.createHash('sha256').update(`${uid}:${email.trim().toLowerCase()}:${code}`).digest('hex');
+}
+
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function otpTransport() {
+  const host = process.env.SMTP_HOST || 'smtp.gmail.com';
+  const port = Number(process.env.SMTP_PORT || 465);
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  if (!user || !pass) throw new Error('Faltan las credenciales SMTP de Gmail.');
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    auth: { user, pass },
+  });
+}

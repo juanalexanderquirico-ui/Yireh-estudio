@@ -8,7 +8,6 @@ import {
   logOutUser,
   registerWithEmail,
   sendEmailSignInLink,
-  sendVerificationEmail,
   sendPasswordReset,
   signInWithEmail,
   signInWithGoogle,
@@ -110,6 +109,8 @@ function AgencyApp() {
   const [sendingReset, setSendingReset] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const [sendingVerification, setSendingVerification] = useState(false);
+  const [otpPending, setOtpPending] = useState(false);
+  const [otpVerified, setOtpVerified] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
   const [checkingVerification, setCheckingVerification] = useState(false);
   const [, setVerificationTick] = useState(0);
@@ -184,7 +185,7 @@ function AgencyApp() {
     setAuthError('');
     try {
       await signInWithGoogle();
-      notify('Sesión conectada con Google.');
+      notify('Sesión de Google iniciada. Te enviaremos un código de verificación.');
     } catch (error) {
       const code = error instanceof Error && 'code' in error ? String((error as { code?: string }).code) : '';
       if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request') {
@@ -247,13 +248,10 @@ function AgencyApp() {
     setRegistering(true);
     setAuthError('');
     try {
-      const { verificationSent: sent } = await registerWithEmail(email, password, name);
-      setVerificationSent(sent);
-      notify(
-        sent
-          ? 'Cuenta creada. Te enviamos un correo para verificarla.'
-          : 'Cuenta creada, pero no se pudo enviar el correo de verificación. Puedes reenviarlo en la siguiente pantalla.'
-      );
+      await registerWithEmail(email, password, name);
+      setOtpVerified(false);
+      setOtpPending(true);
+      notify('Cuenta creada. Te enviaremos un código de verificación.');
     } catch (error) {
       const code = error instanceof Error && 'code' in error ? String((error as { code?: string }).code) : '';
       if (code === 'auth/email-already-in-use') setAuthError('Este correo ya tiene una cuenta registrada. Inicia sesión en lugar de registrarte.');
@@ -267,43 +265,46 @@ function AgencyApp() {
   };
 
   const handleResendVerification = async () => {
-    if (!user) return;
+    if (!user?.uid || !user.email) return;
     setSendingVerification(true);
     setVerificationSent(false);
     setAuthError('');
     try {
-      await sendVerificationEmail(user);
-      setVerificationSent(true);
+      const response = await fetch('/api/auth/otp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid: user.uid, email: user.email }),
+      });
+      const payload = await response.json() as { error?: string; sent?: boolean };
+      if (!response.ok) throw new Error(payload.error || 'No se pudo enviar el código.');
+      setVerificationSent(Boolean(payload.sent));
+      setOtpPending(true);
     } catch (error) {
-      const code = error instanceof Error && 'code' in error ? String((error as { code?: string }).code) : '';
-      if (code === 'auth/too-many-requests') {
-        setAuthError('Ya se enviaron varios correos. Espera unos minutos antes de pedir otro.');
-      } else if (code === 'auth/unauthorized-continue-uri' || code === 'auth/invalid-continue-uri') {
-        setAuthError('Este dominio no está autorizado en Firebase. Agrega localhost y el dominio público en Autenticación > Dominios autorizados.');
-      } else {
-        setAuthError('No se pudo enviar el correo de verificación. Revisa tu conexión e inténtalo de nuevo.');
-      }
+      setAuthError(error instanceof Error ? error.message : 'No se pudo enviar el código de verificación.');
     } finally {
       setSendingVerification(false);
     }
   };
 
-  const handleCheckVerification = async () => {
-    if (!user) return;
+  const handleCheckVerification = async (code: string) => {
+    if (!user?.uid || !user.email) return;
     setCheckingVerification(true);
     setAuthError('');
     try {
-      await user.reload();
-      await user.getIdToken(true);
-      setUser(auth.currentUser);
-      setVerificationTick((tick) => tick + 1);
-      if (!auth.currentUser?.emailVerified) {
-        setAuthError('Tu correo todavía no aparece verificado. Abre el enlace que te enviamos y vuelve a intentarlo.');
-      } else {
-        notify('Correo verificado. Bienvenido a tu espacio de trabajo.');
-      }
-    } catch {
-      setAuthError('No se pudo comprobar la verificación. Revisa tu conexión e inténtalo de nuevo.');
+      const response = await fetch('/api/auth/otp/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid: user.uid, email: user.email, code }),
+      });
+      const payload = await response.json() as { error?: string; verified?: boolean };
+      if (!response.ok) throw new Error(payload.error || 'El código no es válido.');
+      if (!payload.verified) throw new Error('No se pudo verificar el código.');
+      window.localStorage.setItem(`agenciaos_verified_${user.uid}`, 'true');
+      setOtpVerified(true);
+      setOtpPending(false);
+      notify('Correo verificado. Bienvenido a tu espacio de trabajo.');
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'No se pudo verificar el código.');
     } finally {
       setCheckingVerification(false);
     }
@@ -472,6 +473,22 @@ function AgencyApp() {
     })();
   }, []);
 
+  // Verificación OTP automática al iniciar sesión
+  useEffect(() => {
+    if (!authReady || !user?.uid || !user.email) return;
+    const alreadyVerified = window.localStorage.getItem(`agenciaos_verified_${user.uid}`) === 'true';
+    if (alreadyVerified) {
+      setOtpVerified(true);
+      setOtpPending(false);
+      return;
+    }
+    setOtpVerified(false);
+    setOtpPending(true);
+    if (!sendingVerification) {
+      void handleResendVerification();
+    }
+  }, [authReady, user?.uid]);
+
   if (!authReady) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F4F7FB]">
@@ -500,6 +517,22 @@ function AgencyApp() {
   // Las cuentas de correo/contraseña deben verificar su correo antes de
   // entrar. Google y el enlace por correo ya llegan verificados.
   if (!user.emailVerified) {
+    return (
+      <VerifyEmailView
+        email={user.email || ''}
+        onResend={handleResendVerification}
+        onCheck={handleCheckVerification}
+        onSignOut={handleSignOut}
+        sending={sendingVerification}
+        sent={verificationSent}
+        checking={checkingVerification}
+        error={authError}
+      />
+    );
+  }
+
+  // El usuario puede entrar solo después de introducir el código enviado por correo.
+  if (!otpVerified) {
     return (
       <VerifyEmailView
         email={user.email || ''}
@@ -775,7 +808,7 @@ function AgencyApp() {
         initialClientId={studioClientId}
         initialPlatform={studioPlatform}
         initialTopic={studioTopic}
-        onSaveContent={(item) => addItem('contents', item, 'Pieza guardada en la agenda.')}
+        onSaveContent={(item) => addItem('contents', item, 'Pieza guardada in la agenda.')}
       />
 
       {toast && (

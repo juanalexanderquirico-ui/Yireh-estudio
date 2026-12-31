@@ -314,7 +314,7 @@ export function LoginView({
 interface VerifyEmailViewProps {
   email: string;
   onResend: () => Promise<void>;
-  onCheck: () => Promise<void>;
+  onCheck: (code: string) => Promise<void>;
   onSignOut: () => Promise<void>;
   sending: boolean;
   sent: boolean;
@@ -323,6 +323,8 @@ interface VerifyEmailViewProps {
 }
 
 export function VerifyEmailView({ email, onResend, onCheck, onSignOut, sending, sent, checking, error }: VerifyEmailViewProps) {
+  const [code, setCode] = useState('');
+
   return (
     <main className="min-h-screen bg-[#F4F7FB] flex items-center justify-center p-4 sm:p-6">
       <section className="w-full max-w-md rounded-[28px] border border-white/80 bg-white p-8 shadow-[0_24px_80px_rgba(15,23,42,0.12)] sm:p-10">
@@ -331,8 +333,7 @@ export function VerifyEmailView({ email, onResend, onCheck, onSignOut, sending, 
         </div>
         <h2 className="mt-6 text-2xl font-semibold tracking-tight text-[#0F172A]">Verifica tu correo</h2>
         <p className="mt-3 text-sm leading-6 text-[#64748B]">
-          Tu cuenta fue creada. Te enviamos un mensaje a <strong className="text-[#0F172A]">{email}</strong> con un
-          enlace para verificarla. Ábrelo y luego vuelve aquí. Si no lo ves, revisa la carpeta de spam.
+          Enviamos un código de 6 dígitos a <strong className="text-[#0F172A]">{email}</strong>. Escríbelo o pégalo abajo.
         </p>
 
         {error && (
@@ -344,18 +345,37 @@ export function VerifyEmailView({ email, onResend, onCheck, onSignOut, sending, 
           <div className="mt-5 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm text-[#166534]">
             <div className="flex items-start gap-2">
               <CheckCircle2 className="mt-0.5 w-4 h-4 shrink-0" />
-              <span>Correo de verificación enviado. Revisa tu bandeja de entrada.</span>
+              <span>Código enviado. Revisa tu bandeja de entrada.</span>
             </div>
           </div>
         )}
 
+        <label htmlFor="otp-code" className="mt-6 block text-sm font-medium text-[#0F172A]">
+          Código de verificación
+        </label>
+        <input
+          id="otp-code"
+          type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          value={code}
+          onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+          onPaste={(event) => {
+            event.preventDefault();
+            setCode(event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6));
+          }}
+          placeholder="000000"
+          className="mt-2 h-14 w-full rounded-xl border border-[#CBD5E1] bg-white px-4 text-center text-2xl font-bold tracking-[0.35em] text-[#0F172A]"
+        />
+
         <button
           type="button"
-          onClick={() => void onCheck()}
-          disabled={checking}
-          className="mt-6 w-full h-12 inline-flex items-center justify-center gap-3 rounded-xl bg-[#1D4ED8] px-4 text-sm font-semibold text-white transition hover:bg-[#1D4ED8]/90 disabled:cursor-not-allowed disabled:opacity-70"
+          onClick={() => void onCheck(code)}
+          disabled={checking || code.length !== 6}
+          className="mt-5 w-full h-12 inline-flex items-center justify-center gap-3 rounded-xl bg-[#1D4ED8] px-4 text-sm font-semibold text-white transition hover:bg-[#1D4ED8]/90 disabled:cursor-not-allowed disabled:opacity-70"
         >
-          {checking ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Ya verifiqué mi correo'}
+          {checking ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Verificar código'}
         </button>
         <button
           type="button"
@@ -363,7 +383,7 @@ export function VerifyEmailView({ email, onResend, onCheck, onSignOut, sending, 
           disabled={sending}
           className="mt-3 w-full h-12 inline-flex items-center justify-center gap-3 rounded-xl border border-[#D8DEE8] bg-white px-4 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-70"
         >
-          {sending ? <Loader2 className="w-5 h-5 animate-spin text-[#1D4ED8]" /> : 'Reenviar correo de verificación'}
+          {sending ? <Loader2 className="w-5 h-5 animate-spin text-[#1D4ED8]" /> : 'Enviar otro código'}
         </button>
         <button
           type="button"
