@@ -1,12 +1,40 @@
-import { ArrowRight, BarChart3, Bot, CalendarDays, Loader2, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, BarChart3, Bot, CalendarDays, CheckCircle2, Loader2, Mail, Sparkles } from 'lucide-react';
 
 interface LoginViewProps {
   onSignIn: () => Promise<void>;
+  onRegister: (name: string, email: string, password: string) => Promise<void>;
+  onEmailSignIn: (email: string, password: string) => Promise<void>;
+  onSendPasswordReset: (email: string) => Promise<void>;
+  onSendEmailLink: (email: string) => Promise<void>;
   signingIn: boolean;
+  registering: boolean;
+  sendingReset: boolean;
+  resetSent: boolean;
+  sendingEmailLink: boolean;
+  emailLinkSent: boolean;
   error: string;
 }
 
-export function LoginView({ onSignIn, signingIn, error }: LoginViewProps) {
+export function LoginView({
+  onSignIn,
+  onRegister,
+  onEmailSignIn,
+  onSendPasswordReset,
+  onSendEmailLink,
+  signingIn,
+  registering,
+  sendingReset,
+  resetSent,
+  sendingEmailLink,
+  emailLinkSent,
+  error,
+}: LoginViewProps) {
+  const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
   return (
     <main className="min-h-screen bg-[#F4F7FB] flex items-center justify-center p-4 sm:p-6">
       <section className="w-full max-w-5xl min-h-[680px] overflow-hidden rounded-[28px] border border-white/80 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.12)] grid lg:grid-cols-[1.05fr_0.95fr]">
@@ -68,11 +96,44 @@ export function LoginView({ onSignIn, signingIn, error }: LoginViewProps) {
               </div>
             )}
 
+            <div className="mt-8">
+              <label htmlFor="email" className="block text-sm font-medium text-[#0F172A]">
+                Correo electrónico
+              </label>
+              <div className="mt-2 flex gap-3">
+                <input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="flex-1 block w-full rounded-xl border border-[#D8DEE8] bg-white px-4 py-3 text-sm font-semibold text-[#0F172A] shadow-[0_5px_18px_rgba(15,23,42,0.06)] transition focus:border-[#1D4ED8] focus:ring-1 focus:ring-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-70"
+                  placeholder="tu-correo@ejemplo.com"
+                  disabled={signingIn || sendingEmailLink}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => void onSendEmailLink(email)}
+                  disabled={sendingEmailLink}
+                  className="flex-shrink-0 rounded-xl bg-[#1D4ED8] px-4 py-3 text-sm font-semibold text-white shadow-[0_5px_18px_rgba(15,23,42,0.06)] transition hover:bg-[#1D4ED8]/90 disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {sendingEmailLink ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : emailLinkSent ? (
+                    <CheckCircle2 className="w-5 h-5" />
+                  ) : (
+                    <Mail className="w-5 h-5" />
+                  )}
+                  <span className="ml-2">{sendingEmailLink ? 'Enviando...' : emailLinkSent ? 'Enlace enviado' : 'Enviar enlace'}</span>
+                </button>
+              </div>
+            </div>
+
             <button
               type="button"
               onClick={() => void onSignIn()}
               disabled={signingIn}
-              className="mt-8 w-full h-12 inline-flex items-center justify-center gap-3 rounded-xl border border-[#D8DEE8] bg-white px-4 text-sm font-semibold text-[#0F172A] shadow-[0_5px_18px_rgba(15,23,42,0.06)] transition hover:border-[#AEB8C7] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-70"
+              className="mt-4 w-full h-12 inline-flex items-center justify-center gap-3 rounded-xl border border-[#D8DEE8] bg-white px-4 text-sm font-semibold text-[#0F172A] shadow-[0_5px_18px_rgba(15,23,42,0.06)] transition hover:border-[#AEB8C7] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-70"
             >
               {signingIn ? (
                 <Loader2 className="w-5 h-5 animate-spin text-[#1D4ED8]" />
@@ -92,6 +153,153 @@ export function LoginView({ onSignIn, signingIn, error }: LoginViewProps) {
             <p className="mt-6 text-center text-xs leading-5 text-[#94A3B8]">
               Al continuar, podrás sincronizar datos y colaborar en tu cuenta empresarial.
             </p>
+
+            <div className="mt-6 flex gap-4">
+              <button
+                onClick={() => setMode('login')}
+                className={`flex-1 rounded-xl px-4 py-3 text-sm font-semibold transition ${
+                  mode === 'login'
+                    ? 'bg-[#1D4ED8] text-white shadow-[0_5px_18px_rgba(15,23,42,0.06)]'
+                    : 'bg-white text-[#0F172A] shadow-md'
+                }`}
+              >
+                Iniciar sesión
+              </button>
+              <button
+                onClick={() => setMode('register')}
+                className={`flex-1 rounded-xl px-4 py-3 text-sm font-semibold transition ${
+                  mode === 'register'
+                    ? 'bg-[#1D4ED8] text-white shadow-[0_5px_18px_rgba(15,23,42,0.06)]'
+                    : 'bg-white text-[#0F172A] shadow-md'
+                }`}
+              >
+                Registrarse
+              </button>
+            </div>
+
+            {mode === 'login' && (
+              <div className="mt-4">
+                <p className="text-sm text-center text-[#64748B]">
+                  ¿Olvidaste tu contraseña?{' '}
+                  <button
+                    onClick={() => setMode('reset')}
+                    className="font-semibold text-[#1D4ED8] transition hover:underline"
+                  >
+                    Recuperar contraseña
+                  </button>
+                </p>
+              </div>
+            )}
+
+            {mode === 'register' && (
+              <div className="mt-4">
+                <label htmlFor="name" className="block text-sm font-medium text-[#0F172A]">
+                  Nombre completo
+                </label>
+                <input
+                  id="name"
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="mt-2 block w-full rounded-xl border border-[#D8DEE8] bg-white px-4 py-3 text-sm font-semibold text-[#0F172A] shadow-[0_5px_18px_rgba(15,23,42,0.06)] transition focus:border-[#1D4ED8] focus:ring-1 focus:ring-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-70"
+                  placeholder="Tu nombre completo"
+                  disabled={signingIn || registering}
+                  required
+                />
+              </div>
+            )}
+
+            {(mode === 'login' || mode === 'register') && (
+              <div className="mt-4">
+                <label htmlFor="password" className="block text-sm font-medium text-[#0F172A]">
+                  Contraseña
+                </label>
+                <input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="mt-2 block w-full rounded-xl border border-[#D8DEE8] bg-white px-4 py-3 text-sm font-semibold text-[#0F172A] shadow-[0_5px_18px_rgba(15,23,42,0.06)] transition focus:border-[#1D4ED8] focus:ring-1 focus:ring-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-70"
+                  placeholder="Tu contraseña"
+                  disabled={signingIn || registering}
+                  required
+                />
+              </div>
+            )}
+
+            {mode === 'login' && (
+              <button
+                type="button"
+                onClick={() => void onEmailSignIn(email, password)}
+                disabled={signingIn}
+                className="mt-4 w-full h-12 inline-flex items-center justify-center gap-3 rounded-xl border border-[#D8DEE8] bg-white px-4 text-sm font-semibold text-[#0F172A] shadow-[0_5px_18px_rgba(15,23,42,0.06)] transition hover:border-[#AEB8C7] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {signingIn ? (
+                  <Loader2 className="w-5 h-5 animate-spin text-[#1D4ED8]" />
+                ) : (
+                  'Iniciar sesión con correo'
+                )}
+              </button>
+            )}
+
+            {mode === 'register' && (
+              <button
+                type="button"
+                onClick={() => void onRegister(name, email, password)}
+                disabled={registering}
+                className="mt-4 w-full h-12 inline-flex items-center justify-center gap-3 rounded-xl border border-[#D8DEE8] bg-white px-4 text-sm font-semibold text-[#0F172A] shadow-[0_5px_18px_rgba(15,23,42,0.06)] transition hover:border-[#AEB8C7] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {registering ? (
+                  <Loader2 className="w-5 h-5 animate-spin text-[#1D4ED8]" />
+                ) : (
+                  'Registrarse con correo'
+                )}
+              </button>
+            )}
+
+            {mode === 'reset' && (
+              <div className="mt-4">
+                <p className="text-sm text-center text-[#64748B]">
+                  Ingresa tu correo electrónico y te enviaremos un enlace para restablecer tu contraseña.
+                </p>
+                <div className="mt-4">
+                  <label htmlFor="reset-email" className="block text-sm font-medium text-[#0F172A]">
+                    Correo electrónico
+                  </label>
+                  <input
+                    id="reset-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="mt-2 block w-full rounded-xl border border-[#D8DEE8] bg-white px-4 py-3 text-sm font-semibold text-[#0F172A] shadow-[0_5px_18px_rgba(15,23,42,0.06)] transition focus:border-[#1D4ED8] focus:ring-1 focus:ring-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-70"
+                    placeholder="tu-correo@ejemplo.com"
+                    disabled={signingIn || sendingReset}
+                    required
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void onSendPasswordReset(email)}
+                  disabled={sendingReset}
+                  className="mt-4 w-full h-12 inline-flex items-center justify-center gap-3 rounded-xl border border-[#D8DEE8] bg-white px-4 text-sm font-semibold text-[#0F172A] shadow-[0_5px_18px_rgba(15,23,42,0.06)] transition hover:border-[#AEB8C7] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {sendingReset ? (
+                    <Loader2 className="w-5 h-5 animate-spin text-[#1D4ED8]" />
+                  ) : (
+                    'Enviar enlace de restablecimiento'
+                  )}
+                </button>
+              </div>
+            )}
+
+            {mode === 'reset' && resetSent && (
+              <div className="mt-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm text-[#166534]">
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 w-4 h-4 shrink-0" />
+                  <span>Revisa Gmail. Te enviamos las instrucciones para cambiar tu contraseña.</span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </section>

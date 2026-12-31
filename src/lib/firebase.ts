@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, updateProfile, isSignInWithEmailLink, sendSignInLinkToEmail, signInWithEmailLink, signInWithPopup, signInWithRedirect, getRedirectResult, signOut } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -71,7 +71,58 @@ export async function testConnection(): Promise<void> {
 }
 
 export async function signInWithGoogle() {
-  return signInWithPopup(auth, googleProvider);
+  try {
+    return await signInWithPopup(auth, googleProvider);
+  } catch (error) {
+    const code = error instanceof Error && 'code' in error ? String((error as { code?: string }).code) : '';
+    if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request') {
+      await signInWithRedirect(auth, googleProvider);
+      return null;
+    }
+    throw error;
+  }
+}
+
+export async function finishGoogleRedirect() {
+  return getRedirectResult(auth);
+}
+
+export async function sendEmailSignInLink(email: string) {
+  const actionCodeSettings = {
+    url: `${window.location.origin}/`,
+    handleCodeInApp: true,
+  };
+  await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+  window.localStorage.setItem('agenciaos_email_for_sign_in', email);
+}
+
+export async function finishEmailSignInLink() {
+  if (!isSignInWithEmailLink(auth, window.location.href)) return null;
+  let email = window.localStorage.getItem('agenciaos_email_for_sign_in');
+  if (!email) {
+    email = window.prompt('Introduce el correo Gmail con el que solicitaste el enlace:');
+  }
+  if (!email) return null;
+  const result = await signInWithEmailLink(auth, email, window.location.href);
+  window.localStorage.removeItem('agenciaos_email_for_sign_in');
+  window.history.replaceState({}, document.title, window.location.pathname);
+  return result;
+}
+
+export async function registerWithEmail(email: string, password: string, name: string) {
+  const result = await createUserWithEmailAndPassword(auth, email, password);
+  if (name.trim()) {
+    await updateProfile(result.user, { displayName: name.trim() });
+  }
+  return result;
+}
+
+export async function signInWithEmail(email: string, password: string) {
+  return signInWithEmailAndPassword(auth, email, password);
+}
+
+export async function sendPasswordReset(email: string) {
+  return sendPasswordResetEmail(auth, email, { url: `${window.location.origin}/`, handleCodeInApp: false });
 }
 
 export async function logOutUser() {

@@ -1,7 +1,17 @@
 import React, { Component, useEffect, useState } from 'react';
 import { Menu, Search, Plus, Cloud } from 'lucide-react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { auth, logOutUser, signInWithGoogle } from './lib/firebase';
+import {
+  auth,
+  finishEmailSignInLink,
+  finishGoogleRedirect,
+  logOutUser,
+  registerWithEmail,
+  sendEmailSignInLink,
+  sendPasswordReset,
+  signInWithEmail,
+  signInWithGoogle,
+} from './lib/firebase';
 import {
   createAgencyDoc,
   deleteAgencyDoc,
@@ -92,6 +102,11 @@ function AgencyApp() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
+  const [sendingEmailLink, setSendingEmailLink] = useState(false);
+  const [emailLinkSent, setEmailLinkSent] = useState(false);
+  const [registering, setRegistering] = useState(false);
+  const [sendingReset, setSendingReset] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
   const [authError, setAuthError] = useState('');
   const [syncingCloud, setSyncingCloud] = useState(false);
   const [toast, setToast] = useState<string>('');
@@ -163,10 +178,18 @@ function AgencyApp() {
     setAuthError('');
     try {
       await signInWithGoogle();
-      notify('Sesión conectada con Google.');
+      notify('Sesión conectada with Google.');
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'No se pudo iniciar sesión con Google.';
-      setAuthError(message.includes('popup') ? 'Cierra la ventana emergente anterior e inténtalo de nuevo.' : 'No se pudo iniciar sesión con Google.');
+      const code = error instanceof Error && 'code' in error ? String((error as { code?: string }).code) : '';
+      if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request') {
+        setAuthError('El navegador bloqueó la ventana. Permite ventanas emergentes para este sitio e inténtalo de nuevo.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setAuthError('Este dominio no está autorizado en Firebase. Agrega localhost y el dominio público en Autenticación > Dominios autorizados.');
+      } else if (code === 'auth/operation-not-allowed') {
+        setAuthError('El proveedor Google no está habilitado. Actívalo en Firebase Authentication > Sign-in method.');
+      } else {
+        setAuthError('No se pudo iniciar sesión con Google. Revisa tu conexión e inténtalo de nuevo.');
+      }
     } finally {
       setSigningIn(false);
     }
@@ -189,6 +212,82 @@ function AgencyApp() {
       notify('No se pudieron cargar los datos de ejemplo.');
     } finally {
       setSyncingCloud(false);
+    }
+  };
+
+  const handleSendEmailLink = async (email: string) => {
+    setSendingEmailLink(true);
+    setEmailLinkSent(false);
+    setAuthError('');
+    try {
+      await sendEmailSignInLink(email);
+      setEmailLinkSent(true);
+      notify('Te enviamos un enlace seguro a tu correo.');
+    } catch (error) {
+      const code = error instanceof Error && 'code' in error ? String((error as { code?: string }).code) : '';
+      if (code === 'auth/operation-not-allowed') {
+        setAuthError('El acceso por correo no está habilitado en Firebase Authentication.');
+      } else if (code === 'auth/invalid-email') {
+        setAuthError('Introduce un correo electrónico válido.');
+      } else {
+        setAuthError('No se pudo enviar el enlace. Revisa el correo e inténtalo de nuevo.');
+      }
+    } finally {
+      setSendingEmailLink(false);
+    }
+  };
+
+  const handleRegister = async (name: string, email: string, password: string) => {
+    setRegistering(true);
+    setAuthError('');
+    try {
+      await registerWithEmail(email, password, name);
+      notify('Cuenta creada correctamente.');
+    } catch (error) {
+      const code = error instanceof Error && 'code' in error ? String((error as { code?: string }).code) : '';
+      if (code === 'auth/email-already-in-use') setAuthError('Este correo ya tiene una cuenta registrada. Inicia sesión en lugar de registrarte.');
+      else if (code === 'auth/weak-password') setAuthError('La contraseña debe tener al menos 6 caracteres.');
+      else if (code === 'auth/invalid-email') setAuthError('Introduce un correo electrónico válido.');
+      else if (code === 'auth/operation-not-allowed') setAuthError('El acceso por correo y contraseña no está habilitado en Firebase Authentication.');
+      else setAuthError('No se pudo crear la cuenta. Revisa los datos e inténtalo de nuevo.');
+    } finally {
+      setRegistering(false);
+    }
+  };
+
+  const handleEmailSignIn = async (email: string, password: string) => {
+    setSigningIn(true);
+    setAuthError('');
+    try {
+      await signInWithEmail(email, password);
+      notify('Sesión iniciada correctamente.');
+    } catch (error) {
+      const code = error instanceof Error && 'code' in error ? String((error as { code?: string }).code) : '';
+      if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') setAuthError('El correo no está registrado o la contraseña no es correcta.');
+      else if (code === 'auth/wrong-password') setAuthError('La contraseña no es correcta.');
+      else if (code === 'auth/invalid-email') setAuthError('Introduce un correo electrónico válido.');
+      else if (code === 'auth/too-many-requests') setAuthError('Demasiados intentos. Espera unos minutos antes de volver a intentar.');
+      else setAuthError('No se pudo iniciar sesión. Revisa tus datos e inténtalo de nuevo.');
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleSendPasswordReset = async (email: string) => {
+    setSendingReset(true);
+    setResetSent(false);
+    setAuthError('');
+    try {
+      await sendPasswordReset(email);
+      setResetSent(true);
+      notify('Te enviamos las instrucciones para restablecer la contraseña.');
+    } catch (error) {
+      const code = error instanceof Error && 'code' in error ? String((error as { code?: string }).code) : '';
+      if (code === 'auth/user-not-found') setAuthError('No existe una cuenta registrada con ese correo.');
+      else if (code === 'auth/invalid-email') setAuthError('Introduce un correo electrónico válido.');
+      else setAuthError('No se pudo enviar el correo de recuperación.');
+    } finally {
+      setSendingReset(false);
     }
   };
 
@@ -306,6 +405,19 @@ function AgencyApp() {
 
   const isEmptyCloud = user && !syncingCloud && state.clients.length === 0 && state.agents.length === 0;
 
+  // Auth redirect handler
+  useEffect(() => {
+    void (async () => {
+      try {
+        await finishGoogleRedirect();
+        await finishEmailSignInLink();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'No se pudo completar el inicio de sesión.';
+        setAuthError(message);
+      }
+    })();
+  }, []);
+
   if (!authReady) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F4F7FB]">
@@ -315,7 +427,20 @@ function AgencyApp() {
   }
 
   if (!user) {
-    return <LoginView onSignIn={handleSignIn} signingIn={signingIn} error={authError} />;
+    return <LoginView
+      onSignIn={handleSignIn}
+      onRegister={handleRegister}
+      onEmailSignIn={handleEmailSignIn}
+      onSendPasswordReset={handleSendPasswordReset}
+      onSendEmailLink={handleSendEmailLink}
+      signingIn={signingIn}
+      registering={registering}
+      sendingReset={sendingReset}
+      resetSent={resetSent}
+      sendingEmailLink={sendingEmailLink}
+      emailLinkSent={emailLinkSent}
+      error={authError}
+    />;
   }
 
   return (
