@@ -85,9 +85,13 @@ export function LoginView({
             </div>
 
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#1D4ED8]">Bienvenido</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#0F172A]">Inicia sesión</h2>
+            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#0F172A]">
+              {mode === 'register' ? 'Crea tu cuenta' : mode === 'reset' ? 'Recupera tu cuenta' : 'Inicia sesión'}
+            </h2>
             <p className="mt-3 text-sm leading-6 text-[#64748B]">
-              Accede a tu espacio de trabajo y continúa desde donde lo dejaste.
+              {mode === 'register'
+                ? 'Regístrate con Google o con tu correo. Si usas correo y contraseña, te enviaremos un mensaje para verificar tu cuenta.'
+                : 'Accede a tu espacio de trabajo y continúa desde donde lo dejaste.'}
             </p>
 
             {error && (
@@ -302,6 +306,72 @@ export function LoginView({
             )}
           </div>
         </div>
+      </section>
+    </main>
+  );
+}
+
+interface VerifyEmailViewProps {
+  email: string;
+  onResend: () => Promise<void>;
+  onCheck: () => Promise<void>;
+  onSignOut: () => Promise<void>;
+  sending: boolean;
+  sent: boolean;
+  checking: boolean;
+  error: string;
+}
+
+export function VerifyEmailView({ email, onResend, onCheck, onSignOut, sending, sent, checking, error }: VerifyEmailViewProps) {
+  return (
+    <main className="min-h-screen bg-[#F4F7FB] flex items-center justify-center p-4 sm:p-6">
+      <section className="w-full max-w-md rounded-[28px] border border-white/80 bg-white p-8 shadow-[0_24px_80px_rgba(15,23,42,0.12)] sm:p-10">
+        <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center">
+          <Mail className="w-6 h-6" />
+        </div>
+        <h2 className="mt-6 text-2xl font-semibold tracking-tight text-[#0F172A]">Verifica tu correo</h2>
+        <p className="mt-3 text-sm leading-6 text-[#64748B]">
+          Tu cuenta fue creada. Te enviamos un mensaje a <strong className="text-[#0F172A]">{email}</strong> con un
+          enlace para verificarla. Ábrelo y luego vuelve aquí. Si no lo ves, revisa la carpeta de spam.
+        </p>
+
+        {error && (
+          <div className="mt-5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]" role="alert">
+            {error}
+          </div>
+        )}
+        {sent && !error && (
+          <div className="mt-5 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm text-[#166534]">
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 w-4 h-4 shrink-0" />
+              <span>Correo de verificación enviado. Revisa tu bandeja de entrada.</span>
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => void onCheck()}
+          disabled={checking}
+          className="mt-6 w-full h-12 inline-flex items-center justify-center gap-3 rounded-xl bg-[#1D4ED8] px-4 text-sm font-semibold text-white transition hover:bg-[#1D4ED8]/90 disabled:cursor-not-allowed disabled:opacity-70"
+        >
+          {checking ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Ya verifiqué mi correo'}
+        </button>
+        <button
+          type="button"
+          onClick={() => void onResend()}
+          disabled={sending}
+          className="mt-3 w-full h-12 inline-flex items-center justify-center gap-3 rounded-xl border border-[#D8DEE8] bg-white px-4 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-70"
+        >
+          {sending ? <Loader2 className="w-5 h-5 animate-spin text-[#1D4ED8]" /> : 'Reenviar correo de verificación'}
+        </button>
+        <button
+          type="button"
+          onClick={() => void onSignOut()}
+          className="mt-4 w-full text-center text-sm font-semibold text-[#64748B] transition hover:text-[#0F172A]"
+        >
+          Cerrar sesión y usar otra cuenta
+        </button>
       </section>
     </main>
   );

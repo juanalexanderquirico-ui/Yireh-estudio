@@ -8,6 +8,7 @@ import {
   logOutUser,
   registerWithEmail,
   sendEmailSignInLink,
+  sendVerificationEmail,
   sendPasswordReset,
   signInWithEmail,
   signInWithGoogle,
@@ -45,7 +46,7 @@ import {
 import { AgentesView, ConexionesView } from './components/ConnectionsAndAgentsView';
 import { CalendarioView, ContentStudioModal, ContenidoView } from './components/ContentStudioView';
 import { ResultadosView } from './components/ResultsView';
-import { LoginView } from './components/LoginView';
+import { LoginView, VerifyEmailView } from './components/LoginView';
 
 const SECTION_LABELS: Record<NavSection, string> = {
   inicio: 'Inicio',
@@ -107,6 +108,10 @@ function AgencyApp() {
   const [registering, setRegistering] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
   const [resetSent, setResetSent] = useState(false);
+  const [sendingVerification, setSendingVerification] = useState(false);
+  const [verificationSent, setVerificationSent] = useState(false);
+  const [checkingVerification, setCheckingVerification] = useState(false);
+  const [, setVerificationTick] = useState(0);
   const [authError, setAuthError] = useState('');
   const [syncingCloud, setSyncingCloud] = useState(false);
   const [toast, setToast] = useState<string>('');
@@ -142,7 +147,7 @@ function AgencyApp() {
 
   // Load Firestore when signed in
   useEffect(() => {
-    if (!authReady || !user) return;
+    if (!authReady || !user || !user.emailVerified) return;
     let active = true;
     setSyncingCloud(true);
     loadAgencyFromFirestore(user.uid)
@@ -178,7 +183,7 @@ function AgencyApp() {
     setAuthError('');
     try {
       await signInWithGoogle();
-      notify('Sesión conectada with Google.');
+      notify('Sesión conectada con Google.');
     } catch (error) {
       const code = error instanceof Error && 'code' in error ? String((error as { code?: string }).code) : '';
       if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request') {
@@ -241,8 +246,13 @@ function AgencyApp() {
     setRegistering(true);
     setAuthError('');
     try {
-      await registerWithEmail(email, password, name);
-      notify('Cuenta creada correctamente.');
+      const { verificationSent: sent } = await registerWithEmail(email, password, name);
+      setVerificationSent(sent);
+      notify(
+        sent
+          ? 'Cuenta creada. Te enviamos un correo para verificarla.'
+          : 'Cuenta creada, pero no se pudo enviar el correo de verificación. Puedes reenviarlo en la siguiente pantalla.'
+      );
     } catch (error) {
       const code = error instanceof Error && 'code' in error ? String((error as { code?: string }).code) : '';
       if (code === 'auth/email-already-in-use') setAuthError('Este correo ya tiene una cuenta registrada. Inicia sesión en lugar de registrarte.');
@@ -252,6 +262,49 @@ function AgencyApp() {
       else setAuthError('No se pudo crear la cuenta. Revisa los datos e inténtalo de nuevo.');
     } finally {
       setRegistering(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!user) return;
+    setSendingVerification(true);
+    setVerificationSent(false);
+    setAuthError('');
+    try {
+      await sendVerificationEmail(user);
+      setVerificationSent(true);
+    } catch (error) {
+      const code = error instanceof Error && 'code' in error ? String((error as { code?: string }).code) : '';
+      if (code === 'auth/too-many-requests') {
+        setAuthError('Ya se enviaron varios correos. Espera unos minutos antes de pedir otro.');
+      } else if (code === 'auth/unauthorized-continue-uri' || code === 'auth/invalid-continue-uri') {
+        setAuthError('Este dominio no está autorizado en Firebase. Agrega localhost y el dominio público en Autenticación > Dominios autorizados.');
+      } else {
+        setAuthError('No se pudo enviar el correo de verificación. Revisa tu conexión e inténtalo de nuevo.');
+      }
+    } finally {
+      setSendingVerification(false);
+    }
+  };
+
+  const handleCheckVerification = async () => {
+    if (!user) return;
+    setCheckingVerification(true);
+    setAuthError('');
+    try {
+      await user.reload();
+      await user.getIdToken(true);
+      setUser(auth.currentUser);
+      setVerificationTick((tick) => tick + 1);
+      if (!auth.currentUser?.emailVerified) {
+        setAuthError('Tu correo todavía no aparece verificado. Abre el enlace que te enviamos y vuelve a intentarlo.');
+      } else {
+        notify('Correo verificado. Bienvenido a tu espacio de trabajo.');
+      }
+    } catch {
+      setAuthError('No se pudo comprobar la verificación. Revisa tu conexión e inténtalo de nuevo.');
+    } finally {
+      setCheckingVerification(false);
     }
   };
 
@@ -441,6 +494,23 @@ function AgencyApp() {
       emailLinkSent={emailLinkSent}
       error={authError}
     />;
+  }
+
+  // Las cuentas de correo/contraseña deben verificar su correo antes de
+  // entrar. Google y el enlace por correo ya llegan verificados.
+  if (!user.emailVerified) {
+    return (
+      <VerifyEmailView
+        email={user.email || ''}
+        onResend={handleResendVerification}
+        onCheck={handleCheckVerification}
+        onSignOut={handleSignOut}
+        sending={sendingVerification}
+        sent={verificationSent}
+        checking={checkingVerification}
+        error={authError}
+      />
+    );
   }
 
   return (
