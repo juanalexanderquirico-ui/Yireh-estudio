@@ -275,9 +275,16 @@ function AgencyApp() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ uid: user.uid, email: user.email }),
       });
-      const payload = await response.json() as { error?: string; sent?: boolean };
+      const text = await response.text();
+      let payload: { error?: string; sent?: boolean; ticket?: string };
+      try {
+        payload = JSON.parse(text);
+      } catch {
+        throw new Error('El servidor devolvió una respuesta no válida. Intenta nuevamente.');
+      }
       if (!response.ok) throw new Error(payload.error || 'No se pudo enviar el código.');
       setVerificationSent(Boolean(payload.sent));
+      setOtpTicket(payload.ticket || '');
       setOtpPending(true);
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'No se pudo enviar el código de verificación.');
@@ -294,9 +301,15 @@ function AgencyApp() {
       const response = await fetch('/api/auth/otp/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ uid: user.uid, email: user.email, code }),
+        body: JSON.stringify({ uid: user.uid, email: user.email, code, ticket: otpTicket }),
       });
-      const payload = await response.json() as { error?: string; verified?: boolean };
+      const text = await response.text();
+      let payload: { error?: string; verified?: boolean };
+      try {
+        payload = JSON.parse(text);
+      } catch {
+        throw new Error('El servidor devolvió una respuesta no válida. Intenta nuevamente.');
+      }
       if (!response.ok) throw new Error(payload.error || 'El código no es válido.');
       if (!payload.verified) throw new Error('No se pudo verificar el código.');
       window.localStorage.setItem(`agenciaos_verified_${user.uid}`, 'true');
