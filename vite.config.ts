@@ -6,7 +6,12 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    base: '/Yireh-estudio/',
+    // En Vercel y en local la app vive en la raíz ('/'). Solo el despliegue
+    // de GitHub Pages (que corre en GitHub Actions) la sirve bajo
+    // /Yireh-estudio/.
+    base:
+      process.env.VITE_BASE_PATH ||
+      (process.env.GITHUB_ACTIONS === 'true' ? '/Yireh-estudio/' : '/'),
     plugins: [
       react(),
       tailwindcss(),
