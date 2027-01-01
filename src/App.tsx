@@ -275,8 +275,9 @@ function AgencyApp() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ uid: user.uid, email: user.email }),
       });
-      const payload = await response.json() as { error?: string; sent?: boolean };
+      const payload = await response.json() as { error?: string; sent?: boolean; token?: string };
       if (!response.ok) throw new Error(payload.error || 'No se pudo enviar el código.');
+      if (payload.token) window.localStorage.setItem(`agenciaos_otp_token_${user.uid}`, payload.token);
       setVerificationSent(Boolean(payload.sent));
       setOtpPending(true);
     } catch (error) {
@@ -294,11 +295,12 @@ function AgencyApp() {
       const response = await fetch('/api/auth/otp/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ uid: user.uid, email: user.email, code }),
+        body: JSON.stringify({ uid: user.uid, email: user.email, code, token: window.localStorage.getItem(`agenciaos_otp_token_${user.uid}`) || '' }),
       });
       const payload = await response.json() as { error?: string; verified?: boolean };
       if (!response.ok) throw new Error(payload.error || 'El código no es válido.');
       if (!payload.verified) throw new Error('No se pudo verificar el código.');
+      window.localStorage.removeItem(`agenciaos_otp_token_${user.uid}`);
       window.localStorage.setItem(`agenciaos_verified_${user.uid}`, 'true');
       setOtpVerified(true);
       setOtpPending(false);
