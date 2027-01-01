@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
-import { hashOtp, isValidEmail, otpKey, otpRecords } from '../../_otp-store';
+import { hashOtp, isValidEmail, otpKey, otpRecords } from '../../_otp-store.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {

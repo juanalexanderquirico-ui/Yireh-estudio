@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { hashOtp, isValidEmail, otpKey, otpRecords } from '../../_otp-store';
+import { hashOtp, isValidEmail, otpKey, otpRecords } from '../../_otp-store.js';
 
 export default function handler(req: any, res: any) {
   if (req.method !== 'POST') {
