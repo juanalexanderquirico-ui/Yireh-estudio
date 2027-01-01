@@ -45,7 +45,25 @@ export default async function handler(req: any, res: any) {
 
     return res.status(200).json({ sent: true, ticket });
   } catch (error) {
-    console.error(error);
-    return res.status(500).json({ error: 'No se pudo enviar el código. Revisa la configuración SMTP de Gmail.' });
+    const smtpError = error as { code?: string; responseCode?: number; command?: string; response?: string };
+    console.error('Gmail SMTP error:', {
+      code: smtpError.code,
+      responseCode: smtpError.responseCode,
+      command: smtpError.command,
+      response: smtpError.response,
+    });
+
+    let message = 'No se pudo enviar el código. Revisa la configuración SMTP de Gmail.';
+    if (smtpError.code === 'EAUTH' || smtpError.responseCode === 535) {
+      message = 'Gmail rechazó la autenticación. SMTP_USER debe ser tu Gmail y SMTP_PASS debe ser una contraseña de aplicación de 16 caracteres.';
+    } else if (smtpError.code === 'ETIMEDOUT' || smtpError.code === 'ESOCKET') {
+      message = 'Gmail no respondió por SMTP. Revisa SMTP_HOST, SMTP_PORT y el acceso de red del servidor.';
+    }
+
+    return res.status(500).json({
+      error: message,
+      smtpCode: smtpError.code || null,
+      smtpResponseCode: smtpError.responseCode || null,
+    });
   }
 }
